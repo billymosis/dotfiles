@@ -91,6 +91,49 @@ rex.bind("ctrl+b>c", "client.tab.new")
 rex.bind("cmd+shift+c", "pane.copy_mode.enter")
 rex.bind("ctrl+b>[", "pane.copy_mode.enter")
 
+local function empty_sessions(keep)
+  local out = {}
+  local listed = rex.call("session.list")
+  for _, s in ipairs(listed.sessions or {}) do
+    if s.session_id ~= keep then
+      rex.call("session.attach", { session_id = s.session_id })
+      local res = rex.call("session.list_blocks", { session_id = s.session_id })
+      rex.call("session.detach", { session_id = s.session_id })
+      local placed = 0
+      for _, b in ipairs(res and res.blocks or {}) do
+        if b.placement == "placed" then placed = placed + 1 end
+      end
+      if res ~= nil and placed == 0 then out[#out + 1] = s end
+    end
+  end
+  return out
+end
+
+rex.action{
+  name = "close_empty_sessions",
+  title = "Close Sessions With Empty Tabs",
+  description = "Destroy every session that has no tabs left. The current session stays.",
+  category = "Session",
+  keywords = "close kill destroy delete remove empty sessions tabs clean prune",
+  run = function(ctx)
+    for _, s in ipairs(empty_sessions(ctx.session_id)) do
+      rex.call("session.destroy", { session_id = s.session_id })
+    end
+  end,
+}
+
+rex.action{
+  name = "list_empty_sessions",
+  title = "List Sessions With Empty Tabs (dry run)",
+  category = "Session",
+  keywords = "empty sessions tabs dry run",
+  run = function(ctx)
+    local names = {}
+    for _, s in ipairs(empty_sessions(ctx.session_id)) do names[#names + 1] = s.label end
+    return names
+  end,
+}
+
 -- >>> leaf >>>
 -- Managed by `leaf rex install`; `leaf rex uninstall` removes it.
 -- plugin: 574a512c29e0d37d
